@@ -1,0 +1,9 @@
+# Entorno y archivos generados localmente
+.venv/
+build/
+*.exe
+*.o
+*.obj
+
+# Configuracion local de Codex
+.codex/
