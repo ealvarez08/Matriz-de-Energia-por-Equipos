@@ -26,8 +26,8 @@ Nucleo::Nucleo(Matriz potencias_w, double delta_t_h, double costo_unitario_cop_p
             throw std::invalid_argument("La matriz de potencias debe ser rectangular.");
         }
         for (const double potencia : fila) {
-            if (!std::isfinite(potencia) || potencia <= 0.0) {
-                throw std::invalid_argument("Cada potencia debe ser finita y mayor que cero.");
+            if (!std::isfinite(potencia) || potencia < 0.0) {
+                throw std::invalid_argument("Cada potencia debe ser finita y mayor o igual que cero.");
             }
         }
     }
