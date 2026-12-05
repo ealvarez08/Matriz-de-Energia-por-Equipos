@@ -12,6 +12,9 @@ Proyecto con núcleo de cálculo en C++ y operaciones de indexación en Python/N
 Desde la carpeta del proyecto:
 
 ```powershell
+# Si GCC se instaló con MSYS2 en Windows y g++ no aparece en PATH:
+$env:PATH = "C:\msys64\ucrt64\bin;$env:PATH"
+
 g++ -std=c++17 -Wall -Wextra -pedantic -static -static-libgcc -static-libstdc++ main.cpp nucleo.cpp -o matriz_potencias.exe
 ```
 
