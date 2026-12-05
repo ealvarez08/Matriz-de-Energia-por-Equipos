@@ -20,7 +20,7 @@ g++ -std=c++17 -Wall -Wextra -pedantic -static -static-libgcc -static-libstdc++ 
 El ejecutable recibe, en este orden, el CSV de entrada, el CSV de salida, `deltaT` en horas y el costo unitario `c` en COP/kWh:
 
 ```powershell
-./matriz_potencias.exe potencias_ejemplo.csv resultados.csv 1 100
+./matriz_potencias.exe potencias_ejemplo.csv resultados.csv 1 800
 ```
 
 El CSV de entrada no tiene encabezados: cada fila representa un intervalo, cada columna un equipo y cada celda una potencia en W. Los valores deben ser números finitos no negativos; se permiten ceros, como en el ejemplo de indexación. El núcleo rechaza archivos vacíos, filas con distinto número de columnas, datos no numéricos, potencias negativas y valores inválidos de `deltaT` o `c`.
@@ -47,7 +47,7 @@ try:
         "potencias_ejemplo.csv",
         "resultados.csv",
         delta_t_h=1,
-        costo_unitario_cop_por_kwh=100,
+        costo_unitario_cop_por_kwh=800,
         ejecutable="matriz_potencias.exe",
     )
     indices = Indexadores(nucleo)
