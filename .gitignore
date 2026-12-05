@@ -1,6 +1,8 @@
 # Entorno y archivos generados localmente
 .venv/
 build/
+__pycache__/
+*.py[cod]
 *.exe
 *.o
 *.obj
