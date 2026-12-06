@@ -1,0 +1,15 @@
+# Entorno y archivos generados localmente
+.venv/
+build/
+__pycache__/
+*.py[cod]
+*.exe
+*.o
+*.obj
+*.pyd
+
+# Configuracion local de Codex
+.codex/
+
+# Archivos generados por la interfaz
+salidas/

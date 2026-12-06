@@ -67,10 +67,53 @@ except ErrorNucleo as error:
 
 La máscara sigue este orden reproducible: suma todas las columnas de cada fila de la matriz original; conserva las filas cuya suma sea mayor o igual al umbral en W; finalmente elige las columnas solicitadas.
 
+## Interfaz gráfica
+
+Después de compilar el núcleo, ejecute desde la carpeta del proyecto:
+
+```powershell
+python -m pip install -r requirements.txt
+python interfaz.py
+```
+
+`interfaz.py` (Tkinter + Matplotlib) solo coordina eventos y muestra resultados: cada botón le ordena a `Indexadores` la operación y luego le entrega la selección a C++ con `calcular_seleccionada`. Python no calcula energías ni costos. Cada indexador tiene un propósito práctico:
+
+| Pestaña | Propósito | Operación |
+|---|---|---|
+| Equipos e intervalos | Analizar equipos y horas concretos, en el orden elegido | `filas_y_columnas` (`np.ix_`) |
+| Muestreo periódico | Revisar un tramo tomando un intervalo cada N | `corte` (`inicio:fin:paso`) |
+| Alto consumo | Analizar solo los intervalos cuya potencia total es >= umbral en W | `mascara_booleana` |
+
+| Evento (botón) | Acción |
+|---|---|
+| Cargar CSV / Caso de verificación | C++ valida la matriz y calcula la matriz completa |
+| Aplicar | C++ vuelve a procesar la matriz con el nuevo `deltaT` y tarifa |
+| Renombrar | Asocia nombres a los índices de las columnas |
+| Analizar … | Indexadores selecciona y C++ calcula Ej, E, C y Pi |
+| Guardar como A / B | Guarda el análisis para la pestaña de comparación |
+| Exportar resultado / comparación | Escribe un CSV con la selección y sus resultados |
+
+La pestaña "Indices y nombres" muestra la relación índice ↔ equipo/intervalo, y "Registro de eventos" muestra cada operación de indexación y cada llamada al ejecutable C++. Los CSV intercambiados con C++ se guardan en `salidas/`.
+
+### Reproducir la verificación
+
+Pulse **Caso de verificación** (Δt = 1 h, c = 800 COP/kWh):
+
+| Prueba | Cómo | Resultado esperado |
+|---|---|---|
+| Matriz completa | Al cargar | A = 0,4; B = 0,6; C = 0,2 kWh; E = 1,2 kWh; C = 960 COP |
+| Filas y columnas | Intervalos 0, 2 y equipos 0, 2 | `[[100, 0], [0, 100]]`; 0,2 kWh; 160 COP |
+| Corte | Intervalos 0, 4, 2 | Intervalos 0 y 2 |
+| Máscara | Umbral 350 W, todos los equipos | Intervalos 1 y 2; 0,75 kWh; 600 COP |
+| Un solo dato | Intervalo 1, equipo 1 | `[[100]]`; 0,1 kWh |
+| Selección vacía | Sin intervalos, o umbral 9999 W | C++ la rechaza: "La tabla CSV esta vacia." |
+| Entradas inválidas | Δt negativo, paso 0, umbral con letras, CSV con texto, negativos o filas desiguales | Mensaje de error, sin calcular |
+
 ## Archivos principales
 
 - `nucleo.hpp` y `nucleo.cpp`: validación y cálculos en C++.
 - `main.cpp`: ejecutable C++ que lee y escribe el contrato CSV.
 - `nucleo_subprocess.py`: invocación del núcleo y manejo de los CSV mediante `subprocess`.
 - `indexadores.py`: operaciones de indexación en NumPy; no calcula energía ni costos.
+- `interfaz.py`: interfaz gráfica con eventos, gráfica, comparación y exportación.
 - `potencias_ejemplo.csv`: matriz numérica pequeña para probar el núcleo.
