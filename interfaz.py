@@ -19,6 +19,7 @@ Cada operacion de indexacion tiene un proposito practico:
 from __future__ import annotations
 
 import csv
+import math
 import string
 import tkinter as tk
 from dataclasses import dataclass
@@ -53,7 +54,14 @@ class ResultadoAnalisis:
 class ListaOrdenada(ttk.Frame):
     """Lista de seleccion multiple que conserva el orden en que se hace clic."""
 
-    def __init__(self, padre: tk.Misc, titulo: str, alto: int = 6) -> None:
+    def __init__(
+        self,
+        padre: tk.Misc,
+        titulo: str,
+        evento_todos,
+        evento_limpiar,
+        alto: int = 6,
+    ) -> None:
         super().__init__(padre)
         self._orden: list[int] = []
         ttk.Label(self, text=titulo, font=("TkDefaultFont", 9, "bold")).pack(anchor="w")
@@ -68,8 +76,8 @@ class ListaOrdenada(ttk.Frame):
 
         botones = ttk.Frame(self)
         botones.pack(fill="x", pady=(2, 0))
-        ttk.Button(botones, text="Todos", width=7, command=self.seleccionar_todos).pack(side="left")
-        ttk.Button(botones, text="Limpiar", width=7, command=self.limpiar).pack(side="left", padx=4)
+        ttk.Button(botones, text="Todos", width=7, command=evento_todos).pack(side="left")
+        ttk.Button(botones, text="Limpiar", width=7, command=evento_limpiar).pack(side="left", padx=4)
         self.etiqueta_orden = ttk.Label(botones, text="Orden: (ninguno)", foreground="#555")
         self.etiqueta_orden.pack(side="left", padx=4)
 
@@ -183,9 +191,20 @@ class InterfazEnergia(tk.Tk):
             text="Analice equipos y horas concretos. Se toman todas las combinaciones "
             "de intervalos y equipos, en el orden en que los elija.",
         ).pack(anchor="w", padx=4, pady=4)
-        self.lista_intervalos = ListaOrdenada(tab, "Intervalos (indice · horario)")
+        self.lista_intervalos = ListaOrdenada(
+            tab,
+            "Intervalos (indice · horario)",
+            self.evento_todos_intervalos,
+            self.evento_limpiar_intervalos,
+        )
         self.lista_intervalos.pack(fill="both", expand=True, padx=4)
-        self.lista_equipos_a = ListaOrdenada(tab, "Equipos (indice · nombre)", alto=4)
+        self.lista_equipos_a = ListaOrdenada(
+            tab,
+            "Equipos (indice · nombre)",
+            self.evento_todos_equipos,
+            self.evento_limpiar_equipos,
+            alto=4,
+        )
         self.lista_equipos_a.pack(fill="both", expand=True, padx=4, pady=4)
         ttk.Button(tab, text="Analizar equipos e intervalos", command=self.evento_analizar_filas_columnas).pack(
             pady=4
@@ -237,7 +256,13 @@ class InterfazEnergia(tk.Tk):
         )
         self.etiqueta_mascara = ttk.Label(tab, text="", foreground="#555", wraplength=390)
         self.etiqueta_mascara.pack(anchor="w", padx=4, pady=2)
-        self.lista_equipos_c = ListaOrdenada(tab, "Equipos a incluir (indice · nombre)", alto=5)
+        self.lista_equipos_c = ListaOrdenada(
+            tab,
+            "Equipos a incluir (indice · nombre)",
+            self.evento_todos_equipos_alto_consumo,
+            self.evento_limpiar_equipos_alto_consumo,
+            alto=5,
+        )
         self.lista_equipos_c.pack(fill="both", expand=True, padx=4)
         ttk.Button(tab, text="Analizar alto consumo", command=self.evento_analizar_mascara).pack(pady=4)
 
@@ -294,14 +319,13 @@ class InterfazEnergia(tk.Tk):
         # Comparacion
         tab = ttk.Frame(self.pestanas_resultado)
         self.pestanas_resultado.add(tab, text="Comparacion A vs B")
-        columnas = ("campo", "A", "B")
+        columnas = ("campo", "A", "B", "diferencia")
         self.tabla_comparacion = ttk.Treeview(tab, columns=columnas, show="headings", height=8)
-        for col, ancho in zip(columnas, (170, 300, 300)):
-            self.tabla_comparacion.heading(col, text={"campo": ""}.get(col, f"Seleccion {col}"))
+        encabezados = {"campo": "", "A": "Seleccion A", "B": "Seleccion B", "diferencia": "B − A"}
+        for col, ancho in zip(columnas, (170, 260, 260, 180)):
+            self.tabla_comparacion.heading(col, text=encabezados[col])
             self.tabla_comparacion.column(col, width=ancho)
         self.tabla_comparacion.pack(fill="x", padx=6, pady=6)
-        self.etiqueta_diferencia = ttk.Label(tab, text="", font=("TkDefaultFont", 10, "bold"))
-        self.etiqueta_diferencia.pack(anchor="w", padx=6)
         ttk.Button(tab, text="Exportar comparacion...", command=self.evento_exportar_comparacion).pack(
             anchor="w", padx=6, pady=6
         )
@@ -346,9 +370,12 @@ class InterfazEnergia(tk.Tk):
     @staticmethod
     def _leer_entero(texto: str, nombre: str) -> int:
         try:
-            return int(texto.strip())
+            valor = float(texto.strip().replace(",", "."))
         except ValueError as error:
             raise ValueError(f"{nombre} debe ser un numero entero.") from error
+        if not math.isfinite(valor) or not valor.is_integer():
+            raise ValueError(f"{nombre} debe ser un numero entero.")
+        return int(valor)
 
     def _nombre_intervalo(self, i: int) -> str:
         inicio = i * self.delta_t_h
@@ -390,9 +417,9 @@ class InterfazEnergia(tk.Tk):
             return
         nombres = [n.strip() for n in self.var_nombres.get().split(",")]
         if len(nombres) != len(self.nombres_equipos) or any(not n for n in nombres):
-            messagebox.showerror(
+            self._error(
                 "Nombres invalidos",
-                f"Escriba exactamente {len(self.nombres_equipos)} nombres separados por coma.",
+                ValueError(f"Escriba exactamente {len(self.nombres_equipos)} nombres separados por coma."),
             )
             return
         self.nombres_equipos = nombres
@@ -411,7 +438,7 @@ class InterfazEnergia(tk.Tk):
                 costo_unitario_cop_por_kwh=tarifa,
                 ejecutable=EJECUTABLE,
             )
-        except (ErrorNucleo, ValueError) as error:
+        except (ErrorNucleo, ValueError, IndexError, TypeError) as error:
             self._error("No se pudo cargar la matriz", error)
             return
 
@@ -433,7 +460,11 @@ class InterfazEnergia(tk.Tk):
         )
         self._registrar(
             f"Evento 'Cargar': C++ ({EJECUTABLE} {ruta.name} resultados_original.csv {delta_t:g} {tarifa:g}) "
-            f"valido la matriz {filas}×{cols}"
+            f"validó la matriz {filas}×{cols}; salidas originales: "
+            f"Ej={nucleo.salidas_originales['energia_por_equipo_kwh'].tolist()} kWh, "
+            f"E={nucleo.salidas_originales['energia_total_kwh']:g} kWh, "
+            f"C={nucleo.salidas_originales['costo_total_cop']:g} COP, "
+            f"Pi={nucleo.salidas_originales['potencia_total_por_intervalo_w'].tolist()} W"
         )
         self._refrescar_listas()
 
@@ -474,6 +505,37 @@ class InterfazEnergia(tk.Tk):
         for i in range(filas):
             self.tabla_indices.insert("", "end", values=("Intervalo (fila)", i, self._nombre_intervalo(i)))
 
+    # ------------------------------------------------ eventos de seleccion
+    def evento_todos_intervalos(self) -> None:
+        """Evento 'Todos' de la lista de intervalos: selecciona todas las filas."""
+        self.lista_intervalos.seleccionar_todos()
+        self._registrar(f"Evento 'Todos' en intervalos: {self.lista_intervalos.seleccion()}")
+
+    def evento_limpiar_intervalos(self) -> None:
+        """Evento 'Limpiar' de la lista de intervalos: quita la seleccion de filas."""
+        self.lista_intervalos.limpiar()
+        self._registrar("Evento 'Limpiar' en intervalos")
+
+    def evento_todos_equipos(self) -> None:
+        """Evento 'Todos' de Equipos e intervalos: selecciona todos los equipos."""
+        self.lista_equipos_a.seleccionar_todos()
+        self._registrar(f"Evento 'Todos' en Equipos e intervalos: {self.lista_equipos_a.seleccion()}")
+
+    def evento_limpiar_equipos(self) -> None:
+        """Evento 'Limpiar' de Equipos e intervalos: quita la seleccion de equipos."""
+        self.lista_equipos_a.limpiar()
+        self._registrar("Evento 'Limpiar' en Equipos e intervalos")
+
+    def evento_todos_equipos_alto_consumo(self) -> None:
+        """Evento 'Todos' de Alto consumo: incluye todos los equipos disponibles."""
+        self.lista_equipos_c.seleccionar_todos()
+        self._registrar(f"Evento 'Todos' en Alto consumo: {self.lista_equipos_c.seleccion()}")
+
+    def evento_limpiar_equipos_alto_consumo(self) -> None:
+        """Evento 'Limpiar' de Alto consumo: quita todos los equipos seleccionados."""
+        self.lista_equipos_c.limpiar()
+        self._registrar("Evento 'Limpiar' en Alto consumo")
+
     # ------------------------------------------------- eventos: analisis
     def evento_analizar_filas_columnas(self) -> None:
         """Evento 'Analizar equipos e intervalos' -> Indexadores.filas_y_columnas."""
@@ -507,11 +569,22 @@ class InterfazEnergia(tk.Tk):
         """Evento 'Vista previa del tramo': muestra que intervalos y equipos se tomaran."""
         if not self._hay_datos():
             return
+        assert self.indexadores is not None
         try:
             (fi, ff, fp), (ci, cf, cp) = self._leer_corte()
-        except ValueError as error:
+            self.indexadores.corte(fi, ff, fp, ci, cf, cp)
+        except (IndexError, TypeError, ValueError) as error:
             self._error("Tramo invalido", error)
             return
+        self._registrar(
+            f"Evento 'Vista previa del tramo': Indexadores.corte({fi}, {ff}, {fp}, {ci}, {cf}, {cp})"
+        )
+        self._mostrar_vista_previa_corte(fi, ff, fp, ci, cf, cp)
+
+    def _mostrar_vista_previa_corte(
+        self, fi: int, ff: int, fp: int, ci: int, cf: int, cp: int
+    ) -> None:
+        """Actualiza el texto de vista previa sin volver a ejecutar la indexacion."""
         filas = list(range(fi, ff, fp)) if fp > 0 else []
         columnas = list(range(ci, cf, cp)) if cp > 0 else []
         self.etiqueta_corte.configure(
@@ -531,7 +604,7 @@ class InterfazEnergia(tk.Tk):
             self._error("Tramo invalido", error)
             return
         filas, columnas = list(range(fi, ff, fp)), list(range(ci, cf, cp))
-        self.evento_vista_previa_corte()
+        self._mostrar_vista_previa_corte(fi, ff, fp, ci, cf, cp)
         self._registrar(f"Evento 'Analizar tramo': Indexadores.corte({fi}, {ff}, {fp}, {ci}, {cf}, {cp})")
         self._calcular(
             "Muestreo periodico",
@@ -553,6 +626,14 @@ class InterfazEnergia(tk.Tk):
         except (TypeError, ValueError) as error:
             self._error("Umbral invalido", error)
             return
+        self._registrar(
+            f"Evento 'Ver intervalos que lo superan': "
+            f"Indexadores.mascara_filas_por_umbral({umbral:g}) -> {mascara.tolist()}"
+        )
+        self._mostrar_vista_previa_mascara(umbral, mascara)
+
+    def _mostrar_vista_previa_mascara(self, umbral: float, mascara: np.ndarray) -> None:
+        """Actualiza la vista de la máscara sin volver a llamar a Indexadores."""
         filas = np.flatnonzero(mascara).tolist()
         self.etiqueta_mascara.configure(
             text=f"Mascara (suma por intervalo >= {umbral:g} W): {mascara.tolist()}\n-> intervalos {filas}"
@@ -572,7 +653,11 @@ class InterfazEnergia(tk.Tk):
             self._error("Seleccion invalida", error)
             return
         filas = np.flatnonzero(mascara).tolist()
-        self.evento_vista_previa_mascara()
+        self._mostrar_vista_previa_mascara(umbral, mascara)
+        self._registrar(
+            f"Evento 'Analizar alto consumo': Indexadores.mascara_filas_por_umbral({umbral:g}) "
+            f"-> {mascara.tolist()}"
+        )
         self._registrar(f"Evento 'Analizar alto consumo': Indexadores.mascara_booleana({umbral:g}, {columnas})")
         self._calcular(
             "Alto consumo",
@@ -589,12 +674,14 @@ class InterfazEnergia(tk.Tk):
         salida = CARPETA_SALIDAS / "seleccion_resultados.csv"
         try:
             salidas = self.indexadores.calcular_seleccionada(seleccion, entrada, salida)
-        except (ErrorNucleo, ValueError) as error:
+        except (ErrorNucleo, ValueError, IndexError, TypeError) as error:
             self._error("El nucleo C++ rechazo la seleccion", error)
             return
         self._registrar(
             f"  C++: {EJECUTABLE} {entrada.name} {salida.name} {self.delta_t_h:g} {self.tarifa:g} -> "
-            f"E = {salidas['energia_total_kwh']:g} kWh, C = {salidas['costo_total_cop']:g} COP"
+            f"Ej = {salidas['energia_por_equipo_kwh'].tolist()} kWh, "
+            f"E = {salidas['energia_total_kwh']:g} kWh, C = {salidas['costo_total_cop']:g} COP, "
+            f"Pi = {salidas['potencia_total_por_intervalo_w'].tolist()} W"
         )
         self._mostrar(ResultadoAnalisis(proposito, descripcion, filas, columnas, seleccion, salidas))
 
@@ -671,14 +758,17 @@ class InterfazEnergia(tk.Tk):
     def _mostrar_comparacion(self) -> None:
         self.tabla_comparacion.delete(*self.tabla_comparacion.get_children())
         for fila in self._filas_comparacion():
-            self.tabla_comparacion.insert("", "end", values=fila)
+            self.tabla_comparacion.insert("", "end", values=(*fila, ""))
         a, b = self.comparacion["A"], self.comparacion["B"]
         if a is not None and b is not None:
             de = b.salidas["energia_total_kwh"] - a.salidas["energia_total_kwh"]  # type: ignore[operator]
             dc = b.salidas["costo_total_cop"] - a.salidas["costo_total_cop"]  # type: ignore[operator]
-            self.etiqueta_diferencia.configure(text=f"Diferencia B − A: energia {de:+.4g} kWh · costo {dc:+,.2f} COP")
-        else:
-            self.etiqueta_diferencia.configure(text="Guarde dos analisis (A y B) para compararlos.")
+            self.tabla_comparacion.insert(
+                "", "end", values=("Diferencia de energía E [kWh]", "", "", f"{de:+.4g}")
+            )
+            self.tabla_comparacion.insert(
+                "", "end", values=("Diferencia de costo C [COP]", "", "", f"{dc:+,.2f}")
+            )
 
     # --------------------------------------------------- eventos: exportar
     def evento_exportar_resultado(self) -> None:
@@ -694,19 +784,23 @@ class InterfazEnergia(tk.Tk):
         if not ruta:
             return
         nombres = [self._nombre_equipo(j) for j in r.columnas]
-        with open(ruta, "w", newline="", encoding="utf-8-sig") as archivo:
-            w = csv.writer(archivo)
-            w.writerow(["Proposito", r.proposito])
-            w.writerow(["Descripcion", r.descripcion])
-            w.writerow(["Delta t [h]", self.delta_t_h, "Tarifa [COP/kWh]", self.tarifa])
-            w.writerow([])
-            w.writerow(["Intervalo", *nombres, "Pi [W]"])
-            for i, fila, pi in zip(r.filas, r.matriz, r.salidas["potencia_total_por_intervalo_w"]):  # type: ignore[arg-type]
-                w.writerow([i, *[f"{v:g}" for v in fila], f"{pi:g}"])
-            w.writerow([])
-            w.writerow(["Ej [kWh]", *[f"{e:g}" for e in r.salidas["energia_por_equipo_kwh"]]])  # type: ignore[union-attr]
-            w.writerow(["E [kWh]", f"{r.salidas['energia_total_kwh']:g}"])
-            w.writerow(["C [COP]", f"{r.salidas['costo_total_cop']:g}"])
+        try:
+            with open(ruta, "w", newline="", encoding="utf-8-sig") as archivo:
+                w = csv.writer(archivo)
+                w.writerow(["Proposito", r.proposito])
+                w.writerow(["Descripcion", r.descripcion])
+                w.writerow(["Delta t [h]", self.delta_t_h, "Tarifa [COP/kWh]", self.tarifa])
+                w.writerow([])
+                w.writerow(["Intervalo", *nombres, "Pi [W]"])
+                for i, fila, pi in zip(r.filas, r.matriz, r.salidas["potencia_total_por_intervalo_w"]):  # type: ignore[arg-type]
+                    w.writerow([i, *[f"{v:g}" for v in fila], f"{pi:g}"])
+                w.writerow([])
+                w.writerow(["Ej [kWh]", *[f"{e:g}" for e in r.salidas["energia_por_equipo_kwh"]]])  # type: ignore[union-attr]
+                w.writerow(["E [kWh]", f"{r.salidas['energia_total_kwh']:g}"])
+                w.writerow(["C [COP]", f"{r.salidas['costo_total_cop']:g}"])
+        except OSError as error:
+            self._error("No se pudo exportar el resultado", error)
+            return
         self._registrar(f"Evento 'Exportar resultado': {ruta}")
 
     def evento_exportar_comparacion(self) -> None:
@@ -717,10 +811,29 @@ class InterfazEnergia(tk.Tk):
         )
         if not ruta:
             return
-        with open(ruta, "w", newline="", encoding="utf-8-sig") as archivo:
-            w = csv.writer(archivo)
-            w.writerow(["Campo", "Seleccion A", "Seleccion B"])
-            w.writerows(self._filas_comparacion())
+        a, b = self.comparacion["A"], self.comparacion["B"]
+        filas = self._filas_comparacion()
+        try:
+            with open(ruta, "w", newline="", encoding="utf-8-sig") as archivo:
+                w = csv.writer(archivo)
+                w.writerow(["Campo", "Seleccion A", "Seleccion B", "Diferencia B - A"])
+                w.writerows([*fila, ""] for fila in filas)
+                if a is not None and b is not None:
+                    w.writerow([
+                        "Energia total E [kWh]",
+                        f"{a.salidas['energia_total_kwh']:g}",
+                        f"{b.salidas['energia_total_kwh']:g}",
+                        f"{b.salidas['energia_total_kwh'] - a.salidas['energia_total_kwh']:g}",
+                    ])
+                    w.writerow([
+                        "Costo total C [COP]",
+                        f"{a.salidas['costo_total_cop']:g}",
+                        f"{b.salidas['costo_total_cop']:g}",
+                        f"{b.salidas['costo_total_cop'] - a.salidas['costo_total_cop']:g}",
+                    ])
+        except OSError as error:
+            self._error("No se pudo exportar la comparacion", error)
+            return
         self._registrar(f"Evento 'Exportar comparacion': {ruta}")
 
 

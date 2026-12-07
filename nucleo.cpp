@@ -76,6 +76,21 @@ Salidas Nucleo::calcular_salidas() const {
     salidas.energia_total_kwh = calcular_energia_total();
     salidas.costo_total_cop = costo_unitario_cop_por_kwh_ * salidas.energia_total_kwh;
     salidas.potencia_total_por_intervalo_w = calcular_potencia_total_por_intervalo();
+
+    const auto todos_finitos = [](const std::vector<double>& valores) {
+        for (const double valor : valores) {
+            if (!std::isfinite(valor)) {
+                return false;
+            }
+        }
+        return true;
+    };
+    if (!todos_finitos(salidas.energia_por_equipo_kwh) ||
+        !std::isfinite(salidas.energia_total_kwh) ||
+        !std::isfinite(salidas.costo_total_cop) ||
+        !todos_finitos(salidas.potencia_total_por_intervalo_w)) {
+        throw std::overflow_error("Los resultados exceden el rango numerico permitido.");
+    }
     return salidas;
 }
 
