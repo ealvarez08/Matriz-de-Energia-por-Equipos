@@ -5,7 +5,7 @@ Proyecto con núcleo de cálculo en C++ y operaciones de indexación en Python/N
 ## Requisitos
 
 - Compilador C++17, por ejemplo GCC (`g++`).
-- Python 3 y NumPy (`python -m pip install -r requirements.txt`).
+- Python 3, NumPy y Matplotlib (`python -m pip install -r requirements.txt`).
 
 ## Compilar el núcleo
 
@@ -18,6 +18,16 @@ $env:PATH = "C:\msys64\ucrt64\bin;$env:PATH"
 g++ -std=c++17 -Wall -Wextra -pedantic -static -static-libgcc -static-libstdc++ main.cpp nucleo.cpp -o matriz_potencias.exe
 ```
 
+## Pruebas automatizadas
+
+Con las dependencias de `requirements.txt` instaladas y un compilador C++17 disponible, ejecute:
+
+```powershell
+python -m unittest -v test_matriz_energia.py
+```
+
+El módulo compila el núcleo en una carpeta temporal y prueba los resultados de ejemplo, las operaciones de indexación, los errores de entrada y el rechazo de desbordamientos. No abre la ventana gráfica ni deja archivos de prueba en el proyecto. Si el compilador no está disponible, las pruebas se marcan como omitidas.
+
 ## Contrato de archivos del núcleo
 
 El ejecutable recibe, en este orden, el CSV de entrada, el CSV de salida, `deltaT` en horas y el costo unitario `c` en COP/kWh:
@@ -28,7 +38,7 @@ El ejecutable recibe, en este orden, el CSV de entrada, el CSV de salida, `delta
 
 El CSV de entrada no tiene encabezados: cada fila representa un intervalo, cada columna un equipo y cada celda una potencia en W. Los valores deben ser números finitos no negativos; se permiten ceros, como en el ejemplo de indexación. El núcleo rechaza archivos vacíos, filas con distinto número de columnas, datos no numéricos, potencias negativas y valores inválidos de `deltaT` o `c`.
 
-El núcleo crea un CSV de salida de cuatro filas, sin encabezados:
+El núcleo crea un CSV de salida de cuatro filas, sin encabezados. También rechaza el cálculo si algún resultado desborda el rango numérico:
 
 1. Energía por equipo `Ej [kWh]`, una columna por equipo.
 2. Energía total `E [kWh]`.
@@ -86,12 +96,15 @@ python interfaz.py
 
 | Evento (botón) | Acción |
 |---|---|
-| Cargar CSV / Caso de verificación | C++ valida la matriz y calcula la matriz completa |
-| Aplicar | C++ vuelve a procesar la matriz con el nuevo `deltaT` y tarifa |
-| Renombrar | Asocia nombres a los índices de las columnas |
-| Analizar … | Indexadores selecciona y C++ calcula Ej, E, C y Pi |
-| Guardar como A / B | Guarda el análisis para la pestaña de comparación |
-| Exportar resultado / comparación | Escribe un CSV con la selección y sus resultados |
+| Cargar CSV... / Caso de verificación | Ejecuta C++ para validar la matriz y mostrar sus resultados completos |
+| Aplicar | Vuelve a ejecutar C++ con el `deltaT` y la tarifa ingresados |
+| Renombrar | Asocia los nombres escritos a los índices de equipos |
+| Todos / Limpiar | Selecciona todos los elementos o deja vacía la lista correspondiente |
+| Vista previa del tramo | Muestra los índices de intervalos y equipos elegidos por los cortes |
+| Ver intervalos que lo superan | Muestra la máscara booleana y los índices que cumplen el umbral |
+| Analizar equipos e intervalos / Analizar tramo / Analizar alto consumo | Llama a la operación correspondiente de `Indexadores` y entrega la selección a C++ |
+| Guardar como A / Guardar como B | Conserva el resultado actual en la comparación |
+| Exportar resultado... / Exportar comparación... | Guarda los datos y resultados en CSV UTF-8 con BOM y encabezados; la comparación incluye las diferencias de energía y costo B − A |
 
 La pestaña "Indices y nombres" muestra la relación índice ↔ equipo/intervalo, y "Registro de eventos" muestra cada operación de indexación y cada llamada al ejecutable C++. Los CSV intercambiados con C++ se guardan en `salidas/`.
 
