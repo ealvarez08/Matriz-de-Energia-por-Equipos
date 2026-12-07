@@ -26,7 +26,7 @@ Con las dependencias de `requirements.txt` instaladas y un compilador C++17 disp
 python -m unittest -v test_matriz_energia.py
 ```
 
-El módulo compila el núcleo en una carpeta temporal y prueba los resultados de ejemplo, las operaciones de indexación, los errores de entrada y el rechazo de desbordamientos. No abre la ventana gráfica ni deja archivos de prueba en el proyecto. Si el compilador no está disponible, las pruebas se marcan como omitidas.
+El módulo compila el núcleo en una carpeta temporal y prueba el caso obligatorio, matrices no rectangulares, celdas vacías, otra matriz con parámetros distintos, las operaciones de indexación, entradas inválidas y el rechazo de desbordamientos. No abre la ventana gráfica ni deja archivos de prueba en el proyecto. Si el compilador no está disponible, las pruebas se marcan como omitidas.
 
 ## Contrato de archivos del núcleo
 

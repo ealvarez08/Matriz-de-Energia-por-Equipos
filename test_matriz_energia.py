@@ -89,6 +89,7 @@ class PruebasMatrizEnergia(unittest.TestCase):
         np.testing.assert_allclose(salidas["energia_por_equipo_kwh"], [0.4, 0.6, 0.2])
         self.assertAlmostEqual(salidas["energia_total_kwh"], 1.2)
         self.assertAlmostEqual(salidas["costo_total_cop"], 960)
+        np.testing.assert_allclose(salidas["potencia_total_por_intervalo_w"], [300, 350, 400, 150])
 
     def test_filas_y_columnas_y_sus_resultados(self) -> None:
         matriz = self.indexadores.filas_y_columnas([0, 2], [0, 2])
@@ -158,6 +159,53 @@ class PruebasMatrizEnergia(unittest.TestCase):
                 costo_unitario_cop_por_kwh=800,
                 ejecutable=self.ejecutable,
             )
+
+    def test_csv_no_rectangular_es_rechazado(self) -> None:
+        entrada = self.carpeta / "no_rectangular.csv"
+        entrada.write_text("100,200\n300\n", encoding="utf-8")
+        with self.assertRaisesRegex(ErrorNucleo, "columnas"):
+            NucleoSubprocess(
+                entrada,
+                self.carpeta / "no_rectangular_resultado.csv",
+                delta_t_h=1,
+                costo_unitario_cop_por_kwh=800,
+                ejecutable=self.ejecutable,
+            )
+
+    def test_csv_con_datos_vacios_es_rechazado(self) -> None:
+        casos = {
+            "celda intermedia vacía": "100,,200\n",
+            "celda final vacía": "100,200,\n",
+            "fila vacía": "100,200\n\n300,400\n",
+        }
+        for nombre, contenido in casos.items():
+            with self.subTest(caso=nombre):
+                entrada = self.carpeta / "vacios.csv"
+                entrada.write_text(contenido, encoding="utf-8")
+                with self.assertRaises(ErrorNucleo):
+                    NucleoSubprocess(
+                        entrada,
+                        self.carpeta / "vacios_resultado.csv",
+                        delta_t_h=1,
+                        costo_unitario_cop_por_kwh=800,
+                        ejecutable=self.ejecutable,
+                    )
+
+    def test_otra_matriz_y_otros_parametros(self) -> None:
+        entrada = self.carpeta / "otra_matriz.csv"
+        entrada.write_text("500,0\n100,400\n0,250\n", encoding="utf-8")
+        otro_nucleo = NucleoSubprocess(
+            entrada,
+            self.carpeta / "otra_matriz_resultado.csv",
+            delta_t_h=0.5,
+            costo_unitario_cop_por_kwh=1000,
+            ejecutable=self.ejecutable,
+        )
+        salidas = otro_nucleo.salidas_originales
+        np.testing.assert_allclose(salidas["energia_por_equipo_kwh"], [0.3, 0.325])
+        self.assertAlmostEqual(salidas["energia_total_kwh"], 0.625)
+        self.assertAlmostEqual(salidas["costo_total_cop"], 625)
+        np.testing.assert_allclose(salidas["potencia_total_por_intervalo_w"], [500, 500, 250])
 
 
 if __name__ == "__main__":
